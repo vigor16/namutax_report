@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>재무보고서 자동생성</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+    background: #F0F4F8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    color: #1B2A4A;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1B2A4A;
+    margin-bottom: 8px;
+  }
+  .header p {
+    color: #64748B;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .badge {
+    display: inline-block;
+    background: #DBEAFE;
+    color: #2563EB;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 12px;
+  }
+
+  .card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    padding: 36px;
+    width: 100%;
+    max-width: 680px;
+    margin-bottom: 24px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1B2A4A;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .dot {
+    width: 8px; height: 8px;
+    background: #2563EB;
+    border-radius: 50%;
+  }
+
+  /* 모드 선택 */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .mode-tab {
+    border: 2px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    background: white;
+  }
+  .mode-tab:hover { border-color: #2563EB; background: #F8FAFF; }
+  .mode-tab.active {
+    border-color: #2563EB;
+    background: #EFF6FF;
+  }
+  .mode-tab .mode-icon { font-size: 24px; margin-bottom: 6px; }
+  .mode-tab .mode-title { font-size: 14px; font-weight: 700; color: #1B2A4A; }
+  .mode-tab .mode-desc { font-size: 11px; color: #64748B; margin-top: 3px; }
+
+  /* 파일 업로드 */
+  .file-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .file-group {
+    border: 1.5px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .file-group-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1B2A4A;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .company-badge-a {
+    background: #DBEAFE; color: #2563EB;
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  }
+  .company-badge-b {
+    background: #EDE9FE; color: #7C3AED;
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  }
+
+  .file-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .file-slot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #F8FAFC;
+    border-radius: 8px;
+    border: 1.5px dashed #CBD5E1;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .file-slot:hover { border-color: #2563EB; background: #EFF6FF; }
+  .file-slot.has-file { border-style: solid; border-color: #059669; background: #F0FDF4; }
+  .file-slot input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+  .slot-icon { font-size: 18px; flex-shrink: 0; }
+  .slot-info { flex: 1; }
+  .slot-label { font-size: 12px; font-weight: 600; color: #475569; }
+  .slot-filename { font-size: 11px; color: #059669; margin-top: 2px; display: none; }
+  .slot-hint { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+  .file-slot.has-file .slot-filename { display: block; }
+  .file-slot.has-file .slot-hint { display: none; }
+  .slot-check { color: #059669; font-size: 16px; display: none; }
+  .file-slot.has-file .slot-check { display: block; }
+
+  /* 업로드 버튼 */
+  .generate-btn {
+    width: 100%;
+    padding: 16px;
+    background: #1B2A4A;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .generate-btn:hover { background: #2563EB; transform: translateY(-1px); }
+  .generate-btn:disabled { background: #94A3B8; cursor: not-allowed; transform: none; }
+
+  /* 진행 상태 */
+  .progress-area {
+    display: none;
+    margin-top: 20px;
+  }
+  .progress-area.show { display: block; }
+  .progress-bar-wrap {
+    background: #E2E8F0;
+    border-radius: 100px;
+    height: 8px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #2563EB, #7C3AED);
+    border-radius: 100px;
+    width: 0%;
+    transition: width 0.4s ease;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+  }
+  .progress-text {
+    font-size: 13px;
+    color: #64748B;
+    text-align: center;
+  }
+
+  /* 결과 */
+  .result-area {
+    display: none;
+    text-align: center;
+    padding: 20px;
+  }
+  .result-area.show { display: block; }
+  .result-icon { font-size: 48px; margin-bottom: 12px; }
+  .result-title { font-size: 18px; font-weight: 700; color: #059669; margin-bottom: 8px; }
+  .result-desc { font-size: 13px; color: #64748B; margin-bottom: 20px; line-height: 1.6; }
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #059669;
+    color: white;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+    border: none;
+  }
+  .download-btn:hover { background: #047857; transform: translateY(-1px); }
+
+  /* 에러 */
+  .error-area {
+    display: none;
+    background: #FEF2F2;
+    border: 1.5px solid #FCA5A5;
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 16px;
+    color: #DC2626;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+  .error-area.show { display: block; }
+
+  /* 안내 카드 */
+  .guide-card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+    padding: 28px;
+    width: 100%;
+    max-width: 680px;
+  }
+  .guide-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .guide-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .guide-num {
+    background: #1B2A4A;
+    color: white;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .footer {
+    margin-top: 40px;
+    color: #94A3B8;
+    font-size: 12px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="badge">📊 재무보고서 자동생성</div>
+  <h1>월별 재무 보고서 생성기</h1>
+  <p>엑셀 파일 3~6개를 업로드하면<br>자동으로 보고서를 생성합니다.</p>
+</div>
+
+<div class="card">
+  <div class="card-title"><div class="dot"></div> 업체 구성 선택</div>
+
+  <div class="mode-tabs">
+    <div class="mode-tab active" id="tab-single" onclick="setMode('single')">
+      <div class="mode-icon">🏢</div>
+      <div class="mode-title">단일 업체</div>
+      <div class="mode-desc">파일 3개 업로드</div>
+    </div>
+    <div class="mode-tab" id="tab-dual" onclick="setMode('dual')">
+      <div class="mode-icon">🏢🏢</div>
+      <div class="mode-title">A + B 합산</div>
+      <div class="mode-desc">파일 6개 업로드</div>
+    </div>
+  </div>
+
+  <!-- A업체 파일 -->
+  <div class="file-groups">
+    <div class="file-group">
+      <div class="file-group-title">
+        <span class="company-badge-a">A업체</span>
+        <span id="a-company-name">푸디코리아</span>
+      </div>
+      <div class="file-slots">
+        <label class="file-slot" id="slot-a-monthly">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'a-monthly')" data-key="a_monthly">
+          <span class="slot-icon">📋</span>
+          <div class="slot-info">
+            <div class="slot-label">기간별손익계산서 (월별)</div>
+            <div class="slot-filename" id="fn-a-monthly"></div>
+            <div class="slot-hint">기간별손익계산서_월별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+        <label class="file-slot" id="slot-a-pl">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'a-pl')" data-key="a_pl">
+          <span class="slot-icon">📊</span>
+          <div class="slot-info">
+            <div class="slot-label">손익계산서 (과목별) <span style="color:#94A3B8;font-weight:400;">선택</span></div>
+            <div class="slot-filename" id="fn-a-pl"></div>
+            <div class="slot-hint">손익계산서_과목별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+        <label class="file-slot" id="slot-a-bs">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'a-bs')" data-key="a_bs">
+          <span class="slot-icon">🏦</span>
+          <div class="slot-info">
+            <div class="slot-label">재무상태표 (과목별)</div>
+            <div class="slot-filename" id="fn-a-bs"></div>
+            <div class="slot-hint">재무상태표_과목별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- B업체 파일 (합산 모드에서만) -->
+    <div class="file-group" id="b-group" style="display:none;">
+      <div class="file-group-title">
+        <span class="company-badge-b">B업체</span>
+        <span id="b-company-name">푸디홀딩스</span>
+        <span style="font-size:11px;color:#94A3B8;">파일명 앞에 B_ 붙이세요</span>
+      </div>
+      <div class="file-slots">
+        <label class="file-slot" id="slot-b-monthly">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'b-monthly')" data-key="b_monthly">
+          <span class="slot-icon">📋</span>
+          <div class="slot-info">
+            <div class="slot-label">기간별손익계산서 (월별)</div>
+            <div class="slot-filename" id="fn-b-monthly"></div>
+            <div class="slot-hint">B_기간별손익계산서_월별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+        <label class="file-slot" id="slot-b-pl">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'b-pl')" data-key="b_pl">
+          <span class="slot-icon">📊</span>
+          <div class="slot-info">
+            <div class="slot-label">손익계산서 (과목별) <span style="color:#94A3B8;font-weight:400;">선택</span></div>
+            <div class="slot-filename" id="fn-b-pl"></div>
+            <div class="slot-hint">B_손익계산서_과목별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+        <label class="file-slot" id="slot-b-bs">
+          <input type="file" accept=".xlsx,.xls" onchange="handleFile(this,'b-bs')" data-key="b_bs">
+          <span class="slot-icon">🏦</span>
+          <div class="slot-info">
+            <div class="slot-label">재무상태표 (과목별)</div>
+            <div class="slot-filename" id="fn-b-bs"></div>
+            <div class="slot-hint">B_재무상태표_과목별_YYYYMMDD.xlsx</div>
+          </div>
+          <span class="slot-check">✓</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <button class="generate-btn" id="gen-btn" onclick="generateReport()" disabled>
+    📄 보고서 생성하기
+  </button>
+
+  <!-- 진행 상태 -->
+  <div class="progress-area" id="progress-area">
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="progress-text" id="progress-text">파일 분석 중...</div>
+  </div>
+
+  <!-- 에러 -->
+  <div class="error-area" id="error-area"></div>
+
+  <!-- 결과 -->
+  <div class="result-area" id="result-area">
+    <div class="result-icon">✅</div>
+    <div class="result-title">보고서 생성 완료!</div>
+    <div class="result-desc" id="result-desc"></div>
+    <button class="download-btn" id="download-btn" onclick="downloadReport()">
+      ⬇️ 엑셀 보고서 다운로드
+    </button>
+  </div>
+</div>
+
+<!-- 사용 안내 -->
+<div class="guide-card">
+  <div class="card-title"><div class="dot"></div> 사용 안내</div>
+  <div class="guide-list">
+    <div class="guide-item">
+      <div class="guide-num">1</div>
+      <div>회계 프로그램에서 <b>기간별손익계산서(월별)</b>, <b>손익계산서(과목별)</b>, <b>재무상태표(과목별)</b> 엑셀을 내보냅니다.</div>
+    </div>
+    <div class="guide-item">
+      <div class="guide-num">2</div>
+      <div>단일 업체는 3개, A+B 합산은 6개 파일을 업로드합니다. B업체 파일명 앞에는 <b>B_</b>를 붙여주세요.</div>
+    </div>
+    <div class="guide-item">
+      <div class="guide-num">3</div>
+      <div><b>보고서 생성하기</b> 버튼을 누르면 자동으로 4개 시트 엑셀 보고서가 만들어집니다.</div>
+    </div>
+    <div class="guide-item">
+      <div class="guide-num">4</div>
+      <div>생성된 보고서는 <b>A4 1페이지</b>로 인쇄/PDF 출력이 가능합니다.</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  재무보고서 자동생성 시스템 · 문의: 담당 세무사
+</div>
+
+<script>
+let currentMode = 'single';
+let fileStore = {};  // {key: File 객체}
+let reportBlob = null;
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('tab-single').classList.toggle('active', mode === 'single');
+  document.getElementById('tab-dual').classList.toggle('active', mode === 'dual');
+  document.getElementById('b-group').style.display = mode === 'dual' ? 'block' : 'none';
+
+  // B업체 파일 초기화
+  if (mode === 'single') {
+    ['b-monthly','b-pl','b-bs'].forEach(k => {
+      delete fileStore[k];
+      clearSlot(k);
+    });
+  }
+  checkReady();
+}
+
+function handleFile(input, key) {
+  const file = input.files[0];
+  if (!file) return;
+
+  fileStore[key] = file;
+
+  // UI 업데이트
+  const slot = document.getElementById(`slot-${key}`);
+  const fn = document.getElementById(`fn-${key}`);
+  slot.classList.add('has-file');
+  fn.textContent = file.name;
+
+  checkReady();
+}
+
+function clearSlot(key) {
+  const slot = document.getElementById(`slot-${key}`);
+  const fn = document.getElementById(`fn-${key}`);
+  if (slot) slot.classList.remove('has-file');
+  if (fn) fn.textContent = '';
+}
+
+function checkReady() {
+  const required = currentMode === 'single'
+    ? ['a-monthly', 'a-bs']
+    : ['a-monthly', 'a-bs', 'b-monthly', 'b-bs'];
+
+  const allReady = required.every(k => fileStore[k]);
+  document.getElementById('gen-btn').disabled = !allReady;
+}
+
+function showProgress(pct, text) {
+  document.getElementById('progress-area').classList.add('show');
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = text;
+}
+
+function hideProgress() {
+  document.getElementById('progress-area').classList.remove('show');
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-area');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function hideError() {
+  document.getElementById('error-area').classList.remove('show');
+}
+
+async function generateReport() {
+  hideError();
+  document.getElementById('result-area').classList.remove('show');
+  reportBlob = null;
+
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+
+  const formData = new FormData();
+
+  // 파일 추가 (B업체는 파일명 앞에 B_ 자동 추가)
+  const slotMap = {
+    'a-monthly': fileStore['a-monthly'],
+    'a-pl':      fileStore['a-pl'],
+    'a-bs':      fileStore['a-bs'],
+  };
+  if (currentMode === 'dual') {
+    slotMap['b-monthly'] = fileStore['b-monthly'];
+    slotMap['b-pl']      = fileStore['b-pl'];
+    slotMap['b-bs']      = fileStore['b-bs'];
+  }
+
+  for (const [key, file] of Object.entries(slotMap)) {
+    if (!file) continue;
+    let fname = file.name;
+    // B업체 파일에 B_ 접두어 보장
+    if (key.startsWith('b-') && !fname.toLowerCase().startsWith('b_')) {
+      fname = 'B_' + fname;
+    }
+    formData.append('files', file, fname);
+  }
+
+  // 진행 시뮬레이션
+  const steps = [
+    [10, '파일 업로드 중...'],
+    [30, '데이터 분석 중...'],
+    [55, '손익 계산 중...'],
+    [75, '차트 생성 중...'],
+    [90, '보고서 작성 중...'],
+  ];
+  let stepIdx = 0;
+  const progTimer = setInterval(() => {
+    if (stepIdx < steps.length) {
+      const [pct, text] = steps[stepIdx++];
+      showProgress(pct, text);
+    }
+  }, 800);
+
+  try {
+    const response = await fetch('/generate', {
+      method: 'POST',
+      body: formData,
+    });
+
+    clearInterval(progTimer);
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error || '서버 오류가 발생했습니다.');
+    }
+
+    showProgress(100, '완료!');
+
+    const blob = await response.blob();
+    reportBlob = blob;
+
+    setTimeout(() => {
+      hideProgress();
+      const modeText = currentMode === 'dual' ? 'A + B 합산 4개 시트' : '단일 업체 4개 시트';
+      document.getElementById('result-desc').textContent =
+        `${modeText} 보고서가 생성되었습니다.\n요약 대시보드 · A업체 손익 · B업체 손익 · 합산 비교`;
+      document.getElementById('result-area').classList.add('show');
+    }, 500);
+
+  } catch(e) {
+    clearInterval(progTimer);
+    hideProgress();
+    showError('⚠️ 오류가 발생했습니다.\n\n' + e.message);
+  } finally {
+    btn.disabled = false;
+    checkReady();
+  }
+}
+
+function downloadReport() {
+  if (!reportBlob) return;
+  const url = URL.createObjectURL(reportBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  const today = new Date();
+  const yyyymm = today.getFullYear() + String(today.getMonth()+1).padStart(2,'0');
+  a.download = `재무보고서_${yyyymm}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
